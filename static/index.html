@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FC Barcelona 2014–15 | Sports Club Management System</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="crest">FCB</div>
+      <div>
+        <h1>FC Barcelona 2014–15</h1>
+        <p class="subtitle">Sports Club Management System &middot; IS 305 PostgreSQL + FastAPI</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="dbBadge" class="badge badge-demo">Connecting...</span>
+      <a href="/docs" target="_blank" class="btn btn-gold">Swagger API (/docs)</a>
+    </div>
+  </header>
+
+  <nav class="tabs" id="navTabs">
+    <button class="tab active" data-tab="overview">Overview &amp; Analytics</button>
+    <button class="tab" data-tab="squad">Squad Roster</button>
+    <button class="tab" data-tab="matches">Matches</button>
+    <button class="tab" data-tab="contracts">Contracts, Raise &amp; Audit</button>
+    <button class="tab" data-tab="staff">Coaching Hierarchy</button>
+    <button class="tab" data-tab="medical">Medical Bay</button>
+  </nav>
+
+  <main class="container">
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="panel active">
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2>Goal Scorer Leaderboard</h2>
+            <span class="pill">DENSE_RANK() Window</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Rank</th><th>Player</th><th>Pos</th><th>Goals</th><th>Assists</th></tr>
+              </thead>
+              <tbody id="leaderboardBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Competition Breakdown</h2>
+            <span class="pill">GROUP BY + SUM</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Competition</th><th>Matches</th><th>GF / GA</th><th>Avg Att.</th><th>Outcome</th></tr>
+              </thead>
+              <tbody id="compBody"></tbody>
+            </table>
+          </div>
+
+          <div class="fn-box">
+            <h3>Live Function Tester: <code>fn_player_goals(player_id)</code></h3>
+            <div class="inline-form">
+              <select id="fnPlayerSelect"></select>
+              <button class="btn btn-primary" id="fnRunBtn">Run Function</button>
+            </div>
+            <div id="fnResult" class="fn-result">Select a player and click Run Function.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: SQUAD -->
+    <section id="tab-squad" class="panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>25-Man First Team Squad</h2>
+          <span class="pill">VIEW: v_player_stats</span>
+        </div>
+        <div class="toolbar">
+          <input type="text" id="squadSearch" placeholder="Search player or nationality..." />
+          <div class="filter-group" id="posFilters">
+            <button class="chip active" data-pos="ALL">All</button>
+            <button class="chip" data-pos="GK">GK</button>
+            <button class="chip" data-pos="DF">DF</button>
+            <button class="chip" data-pos="MF">MF</button>
+            <button class="chip" data-pos="FW">FW</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th>Player</th><th>Pos</th><th>Role</th><th>Nation</th>
+                <th>Weekly Wage (&euro;)</th><th>Apps</th><th>Goals</th><th>Assists</th><th>Avg Rating</th>
+              </tr>
+            </thead>
+            <tbody id="squadBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MATCHES -->
+    <section id="tab-matches" class="panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>2014–15 Season Match Log</h2>
+          <span class="pill">3-Table INNER JOIN</span>
+        </div>
+        <div class="toolbar">
+          <div class="filter-group" id="compFilters">
+            <button class="chip active" data-comp="ALL">All Competitions</button>
+            <button class="chip" data-comp="La Liga">La Liga</button>
+            <button class="chip" data-comp="UEFA Champions League">UEFA Champions League</button>
+            <button class="chip" data-comp="Copa del Rey">Copa del Rey</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th><th>Competition</th><th>Round</th><th>Opponent</th>
+                <th>Venue</th><th>Score</th><th>Result</th><th>Attendance</th>
+              </tr>
+            </thead>
+            <tbody id="matchesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CONTRACTS, RAISE & AUDIT -->
+    <section id="tab-contracts" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2>Give Wage Raise</h2>
+            <span class="pill pill-garnet">CALL sp_give_raise() + trg_wage_log</span>
+          </div>
+          <p class="helper">Updates the member's <code>ACTIVE</code> contract wage (0–50%) via stored procedure and fires the <code>AFTER UPDATE</code> audit trigger.</p>
+          <form id="raiseForm" class="stack-form">
+            <label>Club Member
+              <select id="raiseMember" required></select>
+            </label>
+            <label>Raise Percentage (1–50%)
+              <input type="number" id="raisePct" min="1" max="50" step="0.5" value="10" required />
+            </label>
+            <button type="submit" class="btn btn-garnet">Execute CALL sp_give_raise()</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Atomic Contract Renewal</h2>
+            <span class="pill">BEGIN &rarr; UPDATE &rarr; INSERT &rarr; COMMIT</span>
+          </div>
+          <p class="helper">Marks current contract <code>RENEWED</code> and inserts a new <code>ACTIVE</code> contract inside a single ACID transaction.</p>
+          <form id="renewForm" class="stack-form">
+            <label>Club Member
+              <select id="renewMember" required></select>
+            </label>
+            <div class="form-row">
+              <label>New Weekly Wage (&euro;)
+                <input type="number" id="renewWage" min="1000" step="1000" value="160000" required />
+              </label>
+              <label>New End Date
+                <input type="date" id="renewEnd" value="2018-06-30" required />
+              </label>
+            </div>
+            <button type="submit" class="btn btn-primary">Commit Atomic Renewal</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Live Contract Audit Trail (<code>contract_audit</code>)</h2>
+          <span class="pill pill-garnet">Auto-Populated by Trigger</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Audit ID</th><th>Member</th><th>Op</th><th>Old Wage (&euro;)</th>
+                <th>New Wage (&euro;)</th><th>Changed At</th><th>Changed By</th>
+              </tr>
+            </thead>
+            <tbody id="auditBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>All Club Contracts</h2>
+          <span id="avgWagePill" class="pill">Avg Active Wage: ...</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th><th>Member</th><th>Type</th><th>Start</th><th>End</th>
+                <th>Weekly Wage (&euro;)</th><th>Release Clause (&euro;)</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="contractsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: COACHING HIERARCHY -->
+    <section id="tab-staff" class="panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Technical Staff Reporting Hierarchy</h2>
+          <span class="pill">WITH RECURSIVE staff_tree</span>
+        </div>
+        <div id="staffTree" class="tree-container"></div>
+      </div>
+    </section>
+
+    <!-- TAB 6: MEDICAL BAY -->
+    <section id="tab-medical" class="panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>2014–15 Medical &amp; Injury Records</h2>
+          <span class="pill">3-Table Subclass JOIN</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Player</th><th>Injury</th><th>Severity</th><th>Diagnosed</th>
+                <th>Expected Return</th><th>Actual Return</th><th>Doctor</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="medicalBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
